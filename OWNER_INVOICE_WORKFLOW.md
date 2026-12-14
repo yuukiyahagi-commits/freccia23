@@ -6,8 +6,14 @@
 3. Import the approved settings JSON from Settings. Review rates, trainer identifiers, withholding setting, invoice registration, transport and contact details against the approved source. The new code deliberately has no personal default master. Do not use missing or guessed rates. The historical period rules in the original calculation are retained.
 4. Run the existing self-tests in the actual browser and verify the three archived November invoices against the migrated master. Verify actual PDF creation, filenames, page layout and download behavior before production. Keep the previous version intact until this is done.
 
+## Effective-dated rates
+
+Optionally add a `rateHistory` array to a trainer in the private settings JSON. Each entry must contain a unique `effectiveFrom` value in `YYYY-MM` format, all ten rate fields from the trainer settings, and an explicit Boolean `withholding`. Use the full approved rate snapshot every time a rate changes. The latest entry at or before the invoice month takes precedence. Months before the first entry and trainers without rate history use the original calculation rules.
+
+Manage dated changes in the private settings JSON. The existing settings form edits the legacy base rates and preserves the dated history. A dated entry applies to both the monthly calculations and the batch preview. Keep contract dates and confirmed delivery addresses in the same private master and check them upstream when constructing the expected contractor list.
+
 ## Work input contract
-Work obtains reservation CSV from SALONBOARD via authorized access, and the attendance sheet via its authorized connector. Work resolves discrepancies, checks all expected contractors, independently computes totals, and creates a JSON file with this shape. The example is entirely fictitious. Zero quantities must be explicit.
+Work obtains reservation CSV from SALONBOARD via authorized access, and the attendance sheet via its authorized connector. Work resolves discrepancies, checks all expected contractors, independently computes totals, and creates a JSON file with this shape. The example is entirely fictitious. Quantities, target year and month at the batch level, CSV counts, and expected totals must be JSON numbers. Zero quantities must be explicit.
 
 ```json
 {

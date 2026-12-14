@@ -839,6 +839,35 @@ function normalizeTrainer(trainer) {
   return t;
 }
 
+var OWNER_RATE_FIELDS = ['rate45','rate60','rate75','ratePair45','ratePair60','rateTraining','rateTransport','rateCounselSuccess','rateCounselFail','rateGoogleReview'];
+
+function validateRateHistory(history) {
+  if (!Array.isArray(history) || !history.length) throw new Error('単価履歴が空または不正です。');
+  var seen = new Set();
+  return history.map(function(entry) {
+    var month = entry && entry.effectiveFrom;
+    if (typeof month !== 'string' || !/^20\d{2}-(0[1-9]|1[0-2])$/.test(month) || seen.has(month)) {
+      throw new Error('単価の適用開始年月が不正または重複しています。');
+    }
+    seen.add(month);
+    var approved = {effectiveFrom:month};
+    OWNER_RATE_FIELDS.forEach(function(key) {
+      if (!Number.isSafeInteger(entry[key]) || entry[key] < 0) throw new Error(month + ' の ' + key + ' が未設定または不正です。');
+      approved[key] = entry[key];
+    });
+    if (typeof entry.withholding !== 'boolean') throw new Error(month + ' の源泉徴収設定が未確定です。');
+    approved.withholding = entry.withholding;
+    return approved;
+  }).sort(function(a, b) { return a.effectiveFrom.localeCompare(b.effectiveFrom); });
+}
+
+function requireBatchNumber(value, label, integer) {
+  if (typeof value !== 'number' || (integer && !Number.isSafeInteger(value))) {
+    throw new Error(label + 'はJSONの数値で指定してください。');
+  }
+  return finiteNonNegative(value, label, integer);
+}
+
 function validateTrainer(trainer) {
   var t = normalizeTrainer(trainer);
   ['id','trainerNumber','name'].forEach(function(key) {
@@ -847,6 +876,7 @@ function validateTrainer(trainer) {
   ['rate45','rate60','rate75','ratePair45','ratePair60','rateTraining','rateTransport','rateCounselSuccess','rateCounselFail','rateGoogleReview'].forEach(function(key) {
     t[key] = finiteNonNegative(t[key], key, true);
   });
+  if (own(t, 'rateHistory')) t.rateHistory = validateRateHistory(t.rateHistory);
   t.withholding = Boolean(t.withholding);
   ['postalCode','address','phone','email','invoiceNumber'].forEach(function(key) { t[key] = String(t[key] || ''); });
   return t;
@@ -970,6 +1000,18 @@ function collectFormData() {
 function effectiveTrainerForPeriod(trainer, year, month) {
   var effective = Object.assign({}, trainer);
   var ym = Number(String(year) + String(month).padStart(2, '0'));
+
+  if (own(trainer, 'rateHistory')) {
+    var billingMonth = String(year) + '-' + String(month).padStart(2, '0');
+    var approved = validateRateHistory(trainer.rateHistory).filter(function(entry) {
+      return entry.effectiveFrom <= billingMonth;
+    }).pop();
+    if (approved) {
+      OWNER_RATE_FIELDS.forEach(function(key) { effective[key] = approved[key]; });
+      effective.withholding = approved.withholding;
+      return effective;
+    }
+  }
 
   // 研修時給: 2026年10月分から1,280円。2026年9月分以前は1,250円。
   effective.rateTraining = ym >= 202610 ? Math.max(1280, Number(trainer.rateTraining) || 0) : 1250;
@@ -1998,7 +2040,7 @@ async function generatePDF() {
 }
 function prepareOwnerBatch(payload,master) {
   if (!payload || !Array.isArray(payload.records) || !payload.records.length) throw new Error('明細が空または不正です。');
-  var year = String(finiteNonNegative(payload.year,'対象年',true)), month = String(finiteNonNegative(payload.month,'対象月',true));
+  var year = String(requireBatchNumber(payload.year,'対象年',true)), month = String(requireBatchNumber(payload.month,'対象月',true));
   if (+year<2000||+year>2100||+month<1||+month>12) throw new Error('対象年月が範囲外です。');
   var expected=payload.expectedTrainerIds;
   if (!Array.isArray(expected)||!expected.length||expected.some(function(id){return typeof id!=='string'||!id||id==='T000';})||new Set(expected).size!==expected.length) throw new Error('対象者一覧が未確定・重複・代表を含んでいます。');
@@ -2015,18 +2057,18 @@ function prepareOwnerBatch(payload,master) {
     var data=blankInputData(id,year,month);
     SESSION_KEYS.concat(['cs','cf','gr','trainDays','commitFee','specialFee','trainingHours']).forEach(function(k){
       if (!own(raw,k)) throw new Error('入力欠落: '+id+' '+k);
-      data[k]=finiteNonNegative(raw[k],id+' '+k,k!=='trainingHours');
+      data[k]=requireBatchNumber(raw[k],id+' '+k,k!=='trainingHours');
     });
     if (!raw.csvCounts||typeof raw.csvCounts!=='object') throw new Error('CSV照合値なし: '+id);
     data.csvCounts=zeroCounts();
-    SESSION_KEYS.forEach(function(k){data.csvCounts[k]=finiteNonNegative(raw.csvCounts[k],id+' CSV '+k,true);data.adjustments[k]=data[k]-data.csvCounts[k];});
+    SESSION_KEYS.forEach(function(k){data.csvCounts[k]=requireBatchNumber(raw.csvCounts[k],id+' CSV '+k,true);data.adjustments[k]=data[k]-data.csvCounts[k];});
     data.adjustmentReason=String(raw.adjustmentReason||'').trim();
     if (SESSION_KEYS.some(function(k){return data.adjustments[k]!==0;})&&!data.adjustmentReason) throw new Error('本数調整理由なし: '+id);
     data.note=String(raw.note||'');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(raw.invoiceDate))||!validVisitDate(String(raw.invoiceDate).replace(/-/g,''))) throw new Error('請求書日付が不正: '+id);
     data.invoiceDate=raw.invoiceDate;
     var calc=calculationFromData(data,trainer);
-    if (!own(raw,'expectedTotal')||finiteNonNegative(raw.expectedTotal,id+' 独立計算額',true)!==calc.total) throw new Error('独立計算額と不一致: '+id);
+    if (!own(raw,'expectedTotal')||requireBatchNumber(raw.expectedTotal,id+' 独立計算額',true)!==calc.total) throw new Error('独立計算額と不一致: '+id);
     var key=trainer.name.replace(/\s/g,'');
     if (files.has(key)) throw new Error('同名PDFの衝突: '+id);
     files.add(key);return {trainer:trainer,data:data,calculation:calc};

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>FRECCIA 西新井店 請求書システム v6</title>
+<title>FRECCIA 西新井店 請求書システム v7 管理者専用</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <style>
@@ -173,22 +173,7 @@ body { font-family:'Hiragino Kaku Gothic ProN','Yu Gothic','Noto Sans JP',sans-s
       <div class="login-logo-sub">Trainer Invoice System</div>
     </div>
     <div class="login-accent"></div>
-    <div class="field">
-      <label>ユーザー選択</label>
-      <select id="loginUser">
-        <option value="">選択してください</option>
-        <option value="T001">東 嵩大</option>
-        <option value="T002">庄司 郁也</option>
-        <option value="T000">矢作 勇気</option>
-        <option value="admin">管理者</option>
-      </select>
-    </div>
-    <div class="field">
-      <label>パスワード</label>
-      <input type="password" id="loginPass" placeholder="パスワードを入力" autocomplete="current-password">
-    </div>
-    <div id="loginError" class="error-msg hidden"></div>
-    <button class="btn btn-primary btn-lg mt16" onclick="doLogin()">ログイン</button>
+    <p>代表者専用・ローカル版です。公開URLでは実データを扱いません。</p><div id="loginError" class="error-msg hidden"></div><button class="btn btn-primary btn-lg mt16" onclick="doLogin()">管理画面を開く</button>
   </div>
 </div>
 
@@ -201,7 +186,7 @@ body { font-family:'Hiragino Kaku Gothic ProN','Yu Gothic','Noto Sans JP',sans-s
     </div>
     <div class="app-header-right">
       <div class="user-badge" id="userBadge"></div>
-      <button class="btn btn-gray btn-sm" onclick="doLogout()">ログアウト</button>
+      <button class="btn btn-gray btn-sm" onclick="doLogout()">管理画面に戻る</button>
     </div>
   </div>
 
@@ -537,7 +522,15 @@ body { font-family:'Hiragino Kaku Gothic ProN','Yu Gothic','Noto Sans JP',sans-s
           <h2 style="font-size:17px;font-weight:700;">トレーナー一覧</h2>
           <button class="btn btn-primary btn-sm" onclick="openTrainerModal(null)">＋ 追加</button>
         </div>
+        <p class="text-sm">初回は設定タブで旧版の承認済み設定JSONを読み込んでください。実データは公開GitHubに置かないでください。</p>
         <div class="trainer-list" id="trainerList"></div>
+        <div class="card" style="margin-top:16px">
+          <div class="card-title">一括請求書PDF生成（照合済みJSON）</div>
+          <p class="text-sm">対象者、年月、全入力項目、CSV本数、独立計算額を照合します。メール送信・Drive保存は別工程です。</p>
+          <input type="file" id="batchFile" accept=".json" onchange="loadOwnerBatch(event)">
+          <div id="batchPreview" style="white-space:pre-wrap"></div>
+          <button class="btn btn-primary" id="batchPDF" disabled onclick="generateOwnerBatch()">確認済みPDFを一括生成</button>
+        </div>
       </div>
 
       <div id="adminTabSettings" class="hidden">
@@ -547,7 +540,7 @@ body { font-family:'Hiragino Kaku Gothic ProN','Yu Gothic','Noto Sans JP',sans-s
             <button class="btn btn-secondary" onclick="adminExportJSON()">設定をJSONで書き出し</button>
             <button class="btn btn-secondary" onclick="document.getElementById('adminJsonInput').click()">設定JSONを読み込み</button>
             <button class="btn btn-gray" onclick="runSelfTests(true)">セルフテストを実行</button>
-            <button class="btn btn-danger" onclick="adminResetDefault()">初期設定にリセット</button>
+            
           </div>
           <input type="file" id="adminJsonInput" accept=".json" class="hidden" onchange="adminLoadJSON(event)">
           <div id="adminSettingsMsg"></div>
@@ -569,16 +562,12 @@ body { font-family:'Hiragino Kaku Gothic ProN','Yu Gothic','Noto Sans JP',sans-s
     <div class="field-row">
       <div class="field">
         <label>氏名</label>
-        <input type="text" id="eN" placeholder="東 嵩大">
+        <input type="text" id="eN" placeholder="氏名">
       </div>
       <div class="field">
         <label>トレーナー番号</label>
         <input type="text" id="eTN" placeholder="T001">
       </div>
-    </div>
-    <div class="field">
-      <label>パスワード</label>
-      <input type="text" id="ePW" placeholder="1111">
     </div>
     <div class="field-row">
       <div class="field">
@@ -596,7 +585,7 @@ body { font-family:'Hiragino Kaku Gothic ProN','Yu Gothic','Noto Sans JP',sans-s
     </div>
     <div class="field">
       <label>メールアドレス</label>
-      <input type="email" id="eEM" placeholder="email@example.com">
+      <input type="email" id="eEM" placeholder="メールアドレス">
     </div>
     <div class="field">
       <label>インボイス登録番号</label>
@@ -665,888 +654,6 @@ body { font-family:'Hiragino Kaku Gothic ProN','Yu Gothic','Noto Sans JP',sans-s
   </div>
 </div>
 
-<script type="text/plain" id="v5ReferenceScript">
-// ============================================================
-// v5 reference (not executed; retained to make the v6 changes auditable)
-// 定数・初期データ
-// ============================================================
-var ADMIN_PASSWORD = '3852';
-var STORAGE_TRAINERS = 'freccia_trainers';
-var STORAGE_INPUT_PREFIX = 'freccia_input_';
-
-var DEFAULT_TRAINERS = [
-  {
-    id: 'T001',
-    trainerNumber: 'T001',
-    name: '東 嵩大',
-    password: '1111',
-    postalCode: '120-0021',
-    address: '東京都足立区日ノ出町８ー８ アネックスすずらん203号室',
-    phone: '080-4372-0058',
-    email: 'b19126as@gmail.com',
-    invoiceNumber: 'T4810324944389',
-    rate45: 2100,
-    rate60: 2800,
-    rate75: 3300,
-    rateTraining: 1250,
-    rateTransport: 178,
-    rateCounselSuccess: 2800,
-    rateCounselFail: 1250,
-    rateGoogleReview: 750,
-    withholding: true
-  },
-  {
-    id: 'T002',
-    trainerNumber: 'T002',
-    name: '庄司 郁也',
-    password: '2222',
-    postalCode: '',
-    address: '',
-    phone: '',
-    email: '',
-    invoiceNumber: '',
-    rate45: 2100,
-    rate60: 2800,
-    rate75: 3300,
-    rateTraining: 1250,
-    rateTransport: 178,
-    rateCounselSuccess: 2800,
-    rateCounselFail: 1250,
-    rateGoogleReview: 750,
-    withholding: true
-  },
-  {
-    id: 'T000',
-    trainerNumber: 'T000',
-    name: '矢作 勇気',
-    password: '3333',
-    postalCode: '',
-    address: '',
-    phone: '',
-    email: '',
-    invoiceNumber: '',
-    rate45: 2100,
-    rate60: 2800,
-    rate75: 3300,
-    rateTraining: 1250,
-    rateTransport: 178,
-    rateCounselSuccess: 2800,
-    rateCounselFail: 1250,
-    rateGoogleReview: 750,
-    withholding: true
-  }
-];
-
-// ============================================================
-// 状態
-// ============================================================
-var currentUser = null; // 'admin' or trainer id
-var currentTrainer = null;
-var trainers = [];
-
-// ============================================================
-// ストレージ
-// ============================================================
-// 新項目追加時に既存データへ単価を自動補完(NaN防止)
-function normalizeTrainer(t) {
-  if (t.rateCounselSuccess == null) t.rateCounselSuccess = 2800;
-  if (t.rateCounselFail == null) t.rateCounselFail = 1250;
-  if (t.rateGoogleReview == null) t.rateGoogleReview = 750;
-  if (t.rateGoogleReview === 500) t.rateGoogleReview = 750; // 旧単価から一括更新
-  if (t.rate45 == null) t.rate45 = 0;
-  if (t.rate60 == null) t.rate60 = 0;
-  if (t.rate75 == null) t.rate75 = 0;
-  if (t.rateTraining == null) t.rateTraining = 0;
-  if (t.rateTransport == null) t.rateTransport = 0;
-  return t;
-}
-
-function loadTrainers() {
-  try {
-    var raw = localStorage.getItem(STORAGE_TRAINERS);
-    if (raw) {
-      var parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        trainers = parsed.map(normalizeTrainer);
-        saveTrainers();
-        return;
-      }
-    }
-  } catch(e) {}
-  trainers = JSON.parse(JSON.stringify(DEFAULT_TRAINERS)).map(normalizeTrainer);
-}
-
-function saveTrainers() {
-  localStorage.setItem(STORAGE_TRAINERS, JSON.stringify(trainers));
-}
-
-function getTrainerById(id) {
-  return trainers.find(function(t){ return t.id === id; }) || null;
-}
-
-function loadInput(trainerId, year, month) {
-  var key = STORAGE_INPUT_PREFIX + trainerId + '_' + year + '_' + month;
-  try {
-    var raw = localStorage.getItem(key);
-    if (raw) return JSON.parse(raw);
-  } catch(e) {}
-  return null;
-}
-
-function saveInput(trainerId, year, month, data) {
-  var key = STORAGE_INPUT_PREFIX + trainerId + '_' + year + '_' + month;
-  localStorage.setItem(key, JSON.stringify(data));
-}
-
-// ============================================================
-// フォーマット
-// ============================================================
-function fmt(n) {
-  return '¥' + Math.round(n).toLocaleString('ja-JP');
-}
-function n(id) {
-  var v = parseFloat(document.getElementById(id).value);
-  return isNaN(v) || v < 0 ? 0 : v;
-}
-
-// ============================================================
-// 計算
-// ============================================================
-function calcAmounts(trainer, s45, s60, s75, training, transport, cs, cf, gr, commitFee, specialFee) {
-  var a45 = Math.round(s45 * trainer.rate45);
-  var a60 = Math.round(s60 * trainer.rate60);
-  var a75 = Math.round(s75 * trainer.rate75);
-  var aTraining = Math.round(training * trainer.rateTraining);
-  var aTransport = Math.round(transport * trainer.rateTransport);
-  var aCS = Math.round(cs * trainer.rateCounselSuccess);
-  var aCF = Math.round(cf * trainer.rateCounselFail);
-  var aGR = Math.round(gr * trainer.rateGoogleReview);
-  var aCommit = Math.round(commitFee);
-  var aSpecial = Math.round(specialFee || 0);
-  var subtotal = a45 + a60 + a75 + aTraining + aCS + aCF + aGR + aCommit + aSpecial;
-  var withholding = trainer.withholding ? Math.floor(subtotal * 0.1021) : 0;
-  var total = subtotal + aTransport - withholding;
-  return {
-    a45: a45, a60: a60, a75: a75,
-    aTraining: aTraining, aTransport: aTransport,
-    aCS: aCS, aCF: aCF, aGR: aGR, aCommit: aCommit, aSpecial: aSpecial,
-    subtotal: subtotal, withholding: withholding, total: total
-  };
-}
-
-// ============================================================
-// ログイン
-// ============================================================
-document.getElementById('loginPass').addEventListener('keydown', function(e){
-  if (e.key === 'Enter') doLogin();
-});
-
-function doLogin() {
-  var userId = document.getElementById('loginUser').value;
-  var pass = document.getElementById('loginPass').value;
-  var errEl = document.getElementById('loginError');
-  errEl.classList.add('hidden');
-
-  if (!userId) { showLoginError('ユーザーを選択してください'); return; }
-  if (!pass) { showLoginError('パスワードを入力してください'); return; }
-
-  if (userId === 'admin') {
-    if (pass !== ADMIN_PASSWORD) { showLoginError('パスワードが違います'); return; }
-    currentUser = 'admin';
-    showAdminView();
-  } else {
-    var trainer = getTrainerById(userId);
-    if (!trainer) { showLoginError('ユーザーが見つかりません'); return; }
-    if (pass !== trainer.password) { showLoginError('パスワードが違います'); return; }
-    currentUser = userId;
-    currentTrainer = trainer;
-    showTrainerView(trainer);
-  }
-}
-
-function showLoginError(msg) {
-  var el = document.getElementById('loginError');
-  el.textContent = msg;
-  el.classList.remove('hidden');
-}
-
-function doLogout() {
-  currentUser = null;
-  currentTrainer = null;
-  document.getElementById('loginPage').style.display = 'flex';
-  document.getElementById('appPage').style.display = 'none';
-  document.getElementById('loginPass').value = '';
-  document.getElementById('loginUser').value = '';
-  document.getElementById('loginError').classList.add('hidden');
-}
-
-// ============================================================
-// トレーナー画面
-// ============================================================
-function showTrainerView(trainer) {
-  document.getElementById('loginPage').style.display = 'none';
-  document.getElementById('appPage').style.display = 'block';
-  document.getElementById('trainerView').classList.remove('hidden');
-  document.getElementById('adminView').classList.add('hidden');
-  document.getElementById('userBadge').textContent = trainer.name;
-  document.getElementById('headerTitle').textContent = '請求書システム';
-
-  // 年セレクト
-  var yearSel = document.getElementById('targetYear');
-  yearSel.innerHTML = '';
-  var now = new Date();
-  for (var y = now.getFullYear() - 1; y <= now.getFullYear() + 1; y++) {
-    var opt = document.createElement('option');
-    opt.value = y; opt.textContent = y + '年';
-    if (y === now.getFullYear()) opt.selected = true;
-    yearSel.appendChild(opt);
-  }
-  document.getElementById('targetMonth').value = now.getMonth() + 1;
-
-  // 今日の日付をinvoiceDateにセット
-  var td = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0') + '-' + String(now.getDate()).padStart(2,'0');
-  document.getElementById('invoiceDate').value = td;
-
-  yearSel.onchange = function(){ loadOrResetInput(); };
-  document.getElementById('targetMonth').onchange = function(){ loadOrResetInput(); };
-
-  loadOrResetInput();
-  switchTab('input');
-}
-
-function loadOrResetInput() {
-  if (!currentTrainer) return;
-  var year = document.getElementById('targetYear').value;
-  var month = document.getElementById('targetMonth').value;
-  var saved = loadInput(currentTrainer.id, year, month);
-  if (saved) {
-    document.getElementById('s45').value = saved.s45 || 0;
-    document.getElementById('s60').value = saved.s60 || 0;
-    document.getElementById('s75').value = saved.s75 || 0;
-    document.getElementById('cs').value = saved.cs || 0;
-    document.getElementById('cf').value = saved.cf || 0;
-    document.getElementById('gr').value = saved.gr || 0;
-    document.getElementById('commitFee').value = saved.commitFee || 0;
-    document.getElementById('specialFee').value = saved.specialFee || 0;
-    document.getElementById('trainingHours').value = saved.trainingHours || 0;
-    document.getElementById('trainDays').value = saved.trainDays || 0;
-    document.getElementById('note').value = saved.note || '';
-    if (saved.invoiceDate) document.getElementById('invoiceDate').value = saved.invoiceDate;
-  } else {
-    document.getElementById('s45').value = 0;
-    document.getElementById('s60').value = 0;
-    document.getElementById('s75').value = 0;
-    document.getElementById('cs').value = 0;
-    document.getElementById('cf').value = 0;
-    document.getElementById('gr').value = 0;
-    document.getElementById('commitFee').value = 0;
-    document.getElementById('specialFee').value = 0;
-    document.getElementById('trainingHours').value = 0;
-    document.getElementById('trainDays').value = 0;
-    document.getElementById('note').value = '';
-  }
-  calcAndSave();
-}
-
-function calcAndSave() {
-  if (!currentTrainer) return;
-  var trainer = currentTrainer;
-  var s45 = n('s45'), s60 = n('s60'), s75 = n('s75');
-  var training = n('trainingHours'), transport = n('trainDays');
-  var cs = n('cs'), cf = n('cf'), gr = n('gr');
-  var commitFee = parseInt(document.getElementById('commitFee').value) || 0;
-  var specialFee = parseInt(document.getElementById('specialFee').value) || 0;
-  var calc = calcAmounts(trainer, s45, s60, s75, training, transport, cs, cf, gr, commitFee, specialFee);
-
-  // プレビュー更新
-  document.getElementById('previewTotal').textContent = fmt(calc.total);
-  document.getElementById('previewSessions').textContent = fmt(calc.a45 + calc.a60 + calc.a75);
-  document.getElementById('previewTraining').textContent = fmt(calc.aTraining);
-  document.getElementById('previewCounsel').textContent = fmt(calc.aCS + calc.aCF);
-  document.getElementById('previewReview').textContent = fmt(calc.aGR);
-  document.getElementById('previewCommit').textContent = fmt(calc.aCommit);
-  document.getElementById('previewSpecial').textContent = fmt(calc.aSpecial);
-  document.getElementById('previewTransport').textContent = fmt(calc.aTransport);
-  document.getElementById('previewWithholding').textContent = fmt(calc.withholding);
-
-  // 自動保存
-  var year = document.getElementById('targetYear').value;
-  var month = document.getElementById('targetMonth').value;
-  saveInput(trainer.id, year, month, {
-    s45: s45, s60: s60, s75: s75,
-    cs: cs, cf: cf, gr: gr, commitFee: commitFee, specialFee: specialFee,
-    trainingHours: training, trainDays: transport,
-    note: document.getElementById('note').value,
-    invoiceDate: document.getElementById('invoiceDate').value
-  });
-
-  updateSummaryTab(trainer, calc);
-}
-
-function updateSummaryTab(trainer, calc) {
-  var year = document.getElementById('targetYear').value;
-  var month = document.getElementById('targetMonth').value;
-  var s45 = n('s45'), s60 = n('s60'), s75 = n('s75');
-  var training = n('trainingHours'), transport = n('trainDays');
-  var cs = n('cs'), cf = n('cf'), gr = n('gr');
-  var commitFee = parseInt(document.getElementById('commitFee').value) || 0;
-  var specialFee = parseInt(document.getElementById('specialFee').value) || 0;
-
-  var ym = String(year) + String(month).padStart(2,'0');
-  document.getElementById('invoiceNumber').textContent = ym + '-' + trainer.trainerNumber;
-
-  var invDate = document.getElementById('invoiceDate').value || '未設定';
-  document.getElementById('invoiceDateDisp').textContent = invDate;
-  document.getElementById('invoiceSubject').textContent = 'パーソナルトレーニング' + month + '月分';
-
-  var tbody = document.getElementById('detailTableBody');
-  tbody.innerHTML = '';
-  function addRow(name, qty, unit, rate, amount) {
-    if (qty === 0) return;
-    var tr = document.createElement('tr');
-    tr.innerHTML = '<td>' + name + '</td>' +
-      '<td class="td-right">' + qty + unit + '</td>' +
-      '<td class="td-right">' + fmt(rate) + '</td>' +
-      '<td class="td-right">' + fmt(amount) + '</td>';
-    tbody.appendChild(tr);
-  }
-  addRow('パーソナルトレーニング45分', s45, '本', trainer.rate45, calc.a45);
-  addRow('パーソナルトレーニング60分', s60, '本', trainer.rate60, calc.a60);
-  addRow('パーソナルトレーニング75分', s75, '本', trainer.rate75, calc.a75);
-  addRow('カウンセリング成約', cs, '本', trainer.rateCounselSuccess, calc.aCS);
-  addRow('カウンセリング未成約', cf, '本', trainer.rateCounselFail, calc.aCF);
-  addRow('Google口コミ獲得', gr, '件', trainer.rateGoogleReview, calc.aGR);
-  addRow('研修業務', training, '時間', trainer.rateTraining, calc.aTraining);
-  addRow('電車賃', transport, '片道', trainer.rateTransport, calc.aTransport);
-  if (commitFee > 0) addRow('店舗コミットボーナス', 1, '回', commitFee, calc.aCommit);
-  if (specialFee > 0) addRow('特別手当', 1, '回', specialFee, calc.aSpecial);
-
-  document.getElementById('summSubtotal').textContent = fmt(calc.subtotal);
-  document.getElementById('summTransport').textContent = fmt(calc.aTransport);
-  document.getElementById('summWithholding').textContent = '- ' + fmt(calc.withholding);
-  document.getElementById('withholdingRow').style.display = trainer.withholding ? '' : 'none';
-  document.getElementById('summTotal').textContent = fmt(calc.total);
-}
-
-function resetInput() {
-  if (!confirm('入力内容をリセットしますか？')) return;
-  document.getElementById('s45').value = 0;
-  document.getElementById('s60').value = 0;
-  document.getElementById('s75').value = 0;
-  document.getElementById('cs').value = 0;
-  document.getElementById('cf').value = 0;
-  document.getElementById('gr').value = 0;
-  document.getElementById('commitFee').value = 0;
-  document.getElementById('specialFee').value = 0;
-  document.getElementById('trainingHours').value = 0;
-  document.getElementById('trainDays').value = 0;
-  document.getElementById('note').value = '';
-  calcAndSave();
-}
-
-function switchTab(tab) {
-  document.getElementById('tabInput').classList.toggle('hidden', tab !== 'input');
-  document.getElementById('tabSummary').classList.toggle('hidden', tab !== 'summary');
-  document.querySelectorAll('#trainerView .tab-btn').forEach(function(btn, i){
-    btn.classList.toggle('active', (i === 0 && tab === 'input') || (i === 1 && tab === 'summary'));
-  });
-  if (tab === 'summary' && currentTrainer) {
-    var s45 = n('s45'), s60 = n('s60'), s75 = n('s75');
-    var training = n('trainingHours'), transport = n('trainDays');
-    var cs = n('cs'), cf = n('cf'), gr = n('gr');
-    var commitFee = parseInt(document.getElementById('commitFee').value) || 0;
-    var specialFee = parseInt(document.getElementById('specialFee').value) || 0;
-    var calc = calcAmounts(currentTrainer, s45, s60, s75, training, transport, cs, cf, gr, commitFee, specialFee);
-    updateSummaryTab(currentTrainer, calc);
-  }
-}
-
-// ============================================================
-// JSON保存・読込
-// ============================================================
-function saveJSON() {
-  if (!currentTrainer) return;
-  var year = document.getElementById('targetYear').value;
-  var month = document.getElementById('targetMonth').value;
-  var data = {
-    trainerId: currentTrainer.id,
-    trainerName: currentTrainer.name,
-    targetYear: year,
-    targetMonth: month,
-    s45: n('s45'), s60: n('s60'), s75: n('s75'),
-    cs: n('cs'), cf: n('cf'), gr: n('gr'),
-    commitFee: parseInt(document.getElementById('commitFee').value) || 0,
-    specialFee: parseInt(document.getElementById('specialFee').value) || 0,
-    trainingHours: n('trainingHours'),
-    trainDays: n('trainDays'),
-    note: document.getElementById('note').value,
-    invoiceDate: document.getElementById('invoiceDate').value
-  };
-  var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-  var a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = year + '年' + String(month).padStart(2,'0') + '月_' + currentTrainer.name + '_請求書.json';
-  a.click();
-}
-
-function loadJSON(e) {
-  var file = e.target.files[0];
-  if (!file) return;
-  var reader = new FileReader();
-  reader.onload = function(ev) {
-    try {
-      var data = JSON.parse(ev.target.result);
-      if (data.trainerId !== currentTrainer.id) {
-        alert('このJSONは別のトレーナーのデータです。');
-        return;
-      }
-      document.getElementById('s45').value = data.s45 || 0;
-      document.getElementById('s60').value = data.s60 || 0;
-      document.getElementById('s75').value = data.s75 || 0;
-      document.getElementById('cs').value = data.cs || 0;
-      document.getElementById('cf').value = data.cf || 0;
-      document.getElementById('gr').value = data.gr || 0;
-      document.getElementById('commitFee').value = data.commitFee || 0;
-      document.getElementById('specialFee').value = data.specialFee || 0;
-      document.getElementById('trainingHours').value = data.trainingHours || 0;
-      document.getElementById('trainDays').value = data.trainDays || 0;
-      document.getElementById('note').value = data.note || '';
-      if (data.invoiceDate) document.getElementById('invoiceDate').value = data.invoiceDate;
-      calcAndSave();
-      alert('読み込み完了しました');
-    } catch(err) {
-      alert('JSONの読み込みに失敗しました: ' + err.message);
-    }
-    e.target.value = '';
-  };
-  reader.readAsText(file);
-}
-
-// ============================================================
-// PDF生成（html2canvas方式・文字化けなし）
-// ============================================================
-async function generatePDF() {
-  if (!currentTrainer) return;
-  if (!window.jspdf || !window.jspdf.jsPDF) { alert('PDFライブラリが読み込まれていません。インターネット接続を確認してください。'); return; }
-  if (!window.html2canvas) { alert('html2canvasが読み込まれていません。インターネット接続を確認してください。'); return; }
-
-  var btn = document.getElementById('btnPDF');
-  var msgEl = document.getElementById('pdfMsg');
-  btn.disabled = true;
-  btn.textContent = 'PDF作成中...';
-  msgEl.innerHTML = '';
-
-  try {
-    var trainer = currentTrainer;
-    var year = document.getElementById('targetYear').value;
-    var month = document.getElementById('targetMonth').value;
-    var s45 = n('s45'), s60 = n('s60'), s75 = n('s75');
-    var training = n('trainingHours'), transport = n('trainDays');
-    var cs = n('cs'), cf = n('cf'), gr = n('gr');
-    var commitFee = parseInt(document.getElementById('commitFee').value) || 0;
-    var specialFee = parseInt(document.getElementById('specialFee').value) || 0;
-    var calc = calcAmounts(trainer, s45, s60, s75, training, transport, cs, cf, gr, commitFee, specialFee);
-    var invDate = document.getElementById('invoiceDate').value;
-    var note = document.getElementById('note').value;
-    var ym = String(year) + String(month).padStart(2,'0');
-    var invNum = ym + '-' + trainer.trainerNumber;
-
-    var pageHtml = buildInvoiceHTML(trainer, year, month, s45, s60, s75, training, transport, cs, cf, gr, commitFee, specialFee, calc, invDate, invNum, note);
-
-    var jsPDF = window.jspdf.jsPDF;
-    var doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-
-    // ページHTML要素を非表示で作成
-    var container = document.getElementById('pdfContainer');
-    container.innerHTML = '';
-    var pageEl = document.createElement('div');
-    pageEl.style.width = '794px';
-    pageEl.style.height = '1123px';
-    pageEl.style.background = '#ffffff';
-    pageEl.style.position = 'relative';
-    pageEl.style.overflow = 'hidden';
-    pageEl.innerHTML = pageHtml;
-    container.appendChild(pageEl);
-
-    if (document.fonts && document.fonts.ready) await document.fonts.ready;
-
-    var canvas = await html2canvas(pageEl, {
-      scale: 2,
-      backgroundColor: '#ffffff',
-      useCORS: true,
-      logging: false,
-      windowWidth: 794,
-      windowHeight: 1123
-    });
-
-    var imgData = canvas.toDataURL('image/jpeg', 0.97);
-    doc.addImage(imgData, 'JPEG', 0, 0, 210, 297);
-
-    container.innerHTML = '';
-
-    var fileName = year + '年' + String(month).padStart(2,'0') + '月分請求書_' + trainer.name.replace(/\s/g,'') + '.pdf';
-
-    // シンプルにダウンロード
-    doc.save(fileName);
-    msgEl.innerHTML = '<div class="success-msg">PDFをダウンロードしました</div>';
-
-  } catch(err) {
-    msgEl.innerHTML = '<div class="error-msg">PDF作成失敗: ' + err.message + '</div>';
-    console.error(err);
-  } finally {
-    btn.disabled = false;
-    btn.textContent = 'PDFを作成';
-  }
-}
-
-function buildInvoiceHTML(trainer, year, month, s45, s60, s75, training, transport, cs, cf, gr, commitFee, specialFee, calc, invDate, invNum, note) {
-  function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
-  function fmtN(v){ return Math.round(v).toLocaleString('ja-JP'); }
-
-  // 明細行（0本でも全行表示 Misoca風）
-  function detailRow(name, qty, unit, rate, amount) {
-    var amtStr = qty === 0 ? '0' : fmtN(amount);
-    return '<tr>' +
-      '<td style="padding:10px 12px;border-bottom:1px solid #e8e8e8;font-size:13px;">' + esc(name) + '</td>' +
-      '<td style="padding:10px 12px;border-bottom:1px solid #e8e8e8;font-size:13px;text-align:right;">' + qty + '</td>' +
-      '<td style="padding:10px 12px;border-bottom:1px solid #e8e8e8;font-size:13px;text-align:center;">' + unit + '</td>' +
-      '<td style="padding:10px 12px;border-bottom:1px solid #e8e8e8;font-size:13px;text-align:right;">' + fmtN(rate) + '</td>' +
-      '<td style="padding:10px 12px;border-bottom:1px solid #e8e8e8;font-size:13px;text-align:right;">' + amtStr + '</td>' +
-    '</tr>';
-  }
-
-  var rows =
-    detailRow('パーソナルトレーニング45分', s45, '本', trainer.rate45, calc.a45) +
-    detailRow('パーソナルトレーニング60分', s60, '本', trainer.rate60, calc.a60) +
-    detailRow('パーソナルトレーニング75分', s75, '本', trainer.rate75, calc.a75) +
-    detailRow('カウンセリング成約', cs, '本', trainer.rateCounselSuccess, calc.aCS) +
-    detailRow('カウンセリング未成約', cf, '本', trainer.rateCounselFail, calc.aCF) +
-    detailRow('Google口コミ獲得', gr, '件', trainer.rateGoogleReview, calc.aGR) +
-    detailRow('研修業務', training, '時間', trainer.rateTraining, calc.aTraining) +
-    detailRow('電車賃（北千住駅〜西新井駅）', transport, '片道', trainer.rateTransport, calc.aTransport);
-
-  if (commitFee > 0) {
-    rows += detailRow('店舗コミットボーナス', 1, '回', commitFee, calc.aCommit);
-  }
-  if (specialFee > 0) {
-    rows += detailRow('特別手当', 1, '回', specialFee, calc.aSpecial);
-  }
-
-  // 空行を数行追加（Misoca風の余白）
-  for (var i = 0; i < 3; i++) {
-    rows += '<tr><td style="padding:10px 12px;border-bottom:1px solid #e8e8e8;font-size:13px;">&nbsp;</td>' +
-      '<td style="padding:10px 12px;border-bottom:1px solid #e8e8e8;"></td>' +
-      '<td style="padding:10px 12px;border-bottom:1px solid #e8e8e8;"></td>' +
-      '<td style="padding:10px 12px;border-bottom:1px solid #e8e8e8;"></td>' +
-      '<td style="padding:10px 12px;border-bottom:1px solid #e8e8e8;"></td></tr>';
-  }
-
-  return '<div style="width:794px;height:1123px;background:#fff;font-family:\'Hiragino Kaku Gothic ProN\',\'Yu Gothic\',\'Noto Sans JP\',sans-serif;color:#333;padding:0;box-sizing:border-box;position:relative;">' +
-
-    // 上部カラーバー
-    '<div style="height:6px;background:#e85555;width:100%;"></div>' +
-
-    '<div style="padding:40px 52px 40px;">' +
-
-    // ヘッダー行：日付・請求番号（右上）
-    '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px;">' +
-      '<div style="font-size:28px;font-weight:700;color:#222;letter-spacing:0.12em;">請　求　書</div>' +
-      '<div style="text-align:right;font-size:12px;color:#666;line-height:1.9;">' +
-        '<div>' + esc(invDate) + '</div>' +
-        '<div>請求番号: ' + esc(invNum) + '</div>' +
-      '</div>' +
-    '</div>' +
-
-    // 区切り線
-    '<div style="height:1px;background:#ddd;margin:12px 0 20px;"></div>' +
-
-    // 請求先 + 発行者（左右）
-    '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:22px;">' +
-
-      // 請求先（左）
-      '<div style="flex:1;">' +
-        '<div style="font-size:20px;font-weight:700;color:#222;border-bottom:2px solid #333;display:inline-block;padding-bottom:2px;margin-bottom:8px;">合同会社フレッチャワークス　様</div>' +
-        '<div style="font-size:13px;color:#555;margin-bottom:2px;">件名：パーソナルトレーニング' + month + '月分</div>' +
-        '<div style="font-size:13px;color:#555;">下記のとおりご請求申し上げます。</div>' +
-      '</div>' +
-
-      // 発行者（右）
-      '<div style="font-size:12px;color:#444;text-align:right;min-width:210px;line-height:1.85;">' +
-        (trainer.postalCode ? '<div>〒' + esc(trainer.postalCode) + '</div>' : '') +
-        (trainer.address ? '<div>' + esc(trainer.address) + '</div>' : '') +
-        (trainer.phone ? '<div>TEL: ' + esc(trainer.phone) + '</div>' : '') +
-        (trainer.email ? '<div>' + esc(trainer.email) + '</div>' : '') +
-        '<div style="font-size:16px;font-weight:700;color:#222;margin-top:6px;">' + esc(trainer.name) + '</div>' +
-        (trainer.invoiceNumber ? '<div style="font-size:11px;color:#888;">登録番号: ' + esc(trainer.invoiceNumber) + '</div>' : '') +
-      '</div>' +
-    '</div>' +
-
-    // ご請求金額ボックス
-    '<div style="border:1px solid #ccc;padding:12px 20px;margin-bottom:22px;display:flex;align-items:center;gap:24px;">' +
-      '<div style="font-size:14px;color:#555;white-space:nowrap;">ご請求金額</div>' +
-      '<div style="font-size:26px;font-weight:700;color:#222;letter-spacing:0.02em;">¥' + fmtN(calc.total) + '　-</div>' +
-    '</div>' +
-
-    // 明細テーブル
-    '<table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:0;">' +
-      '<thead>' +
-        '<tr style="background:#f5f5f5;">' +
-          '<th style="padding:10px 12px;text-align:left;font-weight:600;border:1px solid #e0e0e0;font-size:12px;width:42%;">品番・品名</th>' +
-          '<th style="padding:10px 12px;text-align:right;font-weight:600;border:1px solid #e0e0e0;font-size:12px;width:12%;">数量</th>' +
-          '<th style="padding:10px 12px;text-align:center;font-weight:600;border:1px solid #e0e0e0;font-size:12px;width:8%;">単位</th>' +
-          '<th style="padding:10px 12px;text-align:right;font-weight:600;border:1px solid #e0e0e0;font-size:12px;width:18%;">単価</th>' +
-          '<th style="padding:10px 12px;text-align:right;font-weight:600;border:1px solid #e0e0e0;font-size:12px;width:20%;">金額</th>' +
-        '</tr>' +
-      '</thead>' +
-      '<tbody style="border:1px solid #e0e0e0;">' + rows + '</tbody>' +
-    '</table>' +
-
-    // 小計・合計エリア（右寄せ）
-    '<table style="margin-left:auto;border-collapse:collapse;font-size:13px;width:320px;margin-top:0;border:1px solid #e0e0e0;border-top:none;">' +
-      '<tr style="background:#f9f9f9;">' +
-        '<td style="padding:9px 14px;border-bottom:1px solid #e0e0e0;color:#555;">小計</td>' +
-        '<td style="padding:9px 14px;border-bottom:1px solid #e0e0e0;text-align:right;">' + fmtN(calc.subtotal) + '</td>' +
-      '</tr>' +
-      '<tr style="background:#f9f9f9;">' +
-        '<td style="padding:9px 14px;border-bottom:1px solid #e0e0e0;color:#555;">消費税</td>' +
-        '<td style="padding:9px 14px;border-bottom:1px solid #e0e0e0;text-align:right;">0</td>' +
-      '</tr>' +
-      (trainer.withholding ?
-      '<tr style="background:#f9f9f9;">' +
-        '<td style="padding:9px 14px;border-bottom:1px solid #e0e0e0;color:#555;">源泉徴収税額</td>' +
-        '<td style="padding:9px 14px;border-bottom:1px solid #e0e0e0;text-align:right;color:#c0392b;">-' + fmtN(calc.withholding) + '</td>' +
-      '</tr>' : '') +
-      '<tr style="background:#f0f0f0;">' +
-        '<td style="padding:10px 14px;font-weight:700;font-size:14px;color:#222;">合計</td>' +
-        '<td style="padding:10px 14px;font-weight:700;font-size:14px;text-align:right;color:#222;">' + fmtN(calc.total) + '</td>' +
-      '</tr>' +
-    '</table>' +
-
-    // 課税・非課税内訳（Misoca風）
-    '<table style="margin-left:auto;border-collapse:collapse;font-size:11px;width:320px;margin-top:4px;border:1px solid #e0e0e0;">' +
-      '<tr>' +
-        '<td style="padding:6px 12px;border-right:1px solid #e0e0e0;color:#777;width:80px;">10%対象</td>' +
-        '<td style="padding:6px 12px;border-right:1px solid #e0e0e0;text-align:right;width:70px;">0</td>' +
-        '<td style="padding:6px 12px;border-right:1px solid #e0e0e0;color:#777;width:60px;">消費税</td>' +
-        '<td style="padding:6px 12px;text-align:right;width:70px;">0</td>' +
-      '</tr>' +
-      '<tr style="border-top:1px solid #e0e0e0;">' +
-        '<td style="padding:6px 12px;border-right:1px solid #e0e0e0;color:#777;">対象外</td>' +
-        '<td style="padding:6px 12px;border-right:1px solid #e0e0e0;text-align:right;">' + fmtN(calc.subtotal) + '</td>' +
-        '<td style="padding:6px 12px;border-right:1px solid #e0e0e0;color:#777;">消費税</td>' +
-        '<td style="padding:6px 12px;text-align:right;">0</td>' +
-      '</tr>' +
-    '</table>' +
-
-    // 備考
-    (note ? '<div style="margin-top:18px;font-size:12px;"><span style="color:#777;">備考：</span>' + esc(note) + '</div>' : '') +
-
-    // フッター
-    '<div style="position:absolute;bottom:20px;right:52px;font-size:10px;color:#aaa;">© Misoca 請求書サービス風 / FRECCIA 西新井店</div>' +
-
-    '</div>' + // padding div
-  '</div>';
-}
-
-// ============================================================
-// 管理者画面
-// ============================================================
-function showAdminView() {
-  document.getElementById('loginPage').style.display = 'none';
-  document.getElementById('appPage').style.display = 'block';
-  document.getElementById('trainerView').classList.add('hidden');
-  document.getElementById('adminView').classList.remove('hidden');
-  document.getElementById('userBadge').textContent = '管理者';
-  document.getElementById('headerTitle').textContent = '管理者画面';
-  renderTrainerList();
-  switchAdminTab('trainers');
-}
-
-function switchAdminTab(tab) {
-  document.getElementById('adminTabTrainers').classList.toggle('hidden', tab !== 'trainers');
-  document.getElementById('adminTabSettings').classList.toggle('hidden', tab !== 'settings');
-  document.querySelectorAll('#adminView .tab-btn').forEach(function(btn, i){
-    btn.classList.toggle('active', (i === 0 && tab === 'trainers') || (i === 1 && tab === 'settings'));
-  });
-}
-
-function renderTrainerList() {
-  var list = document.getElementById('trainerList');
-  list.innerHTML = '';
-  trainers.forEach(function(t) {
-    var item = document.createElement('div');
-    item.className = 'trainer-item';
-    item.innerHTML =
-      '<div class="trainer-item-info">' +
-        '<div class="trainer-item-name">' + t.name + '</div>' +
-        '<div class="trainer-item-meta">' + t.trainerNumber + ' / 45分:¥' + t.rate45 + ' 60分:¥' + t.rate60 + ' 75分:¥' + t.rate75 +
-          ' / 源泉: <span class="badge ' + (t.withholding ? 'badge-yes' : 'badge-no') + '">' + (t.withholding ? 'あり' : 'なし') + '</span></div>' +
-      '</div>' +
-      '<div class="trainer-item-actions">' +
-        '<button class="btn btn-secondary btn-sm" onclick="openTrainerModal(\'' + t.id + '\')">編集</button>' +
-        '<button class="btn btn-danger btn-sm" onclick="deleteTrainer(\'' + t.id + '\')">削除</button>' +
-      '</div>';
-    list.appendChild(item);
-  });
-}
-
-function openTrainerModal(trainerId) {
-  var modal = document.getElementById('trainerModal');
-  document.getElementById('trainerModalError').classList.add('hidden');
-
-  if (trainerId) {
-    var t = getTrainerById(trainerId);
-    if (!t) return;
-    document.getElementById('trainerModalTitle').textContent = 'トレーナー編集';
-    document.getElementById('editTrainerId').value = trainerId;
-    document.getElementById('eN').value = t.name;
-    document.getElementById('eTN').value = t.trainerNumber;
-    document.getElementById('ePW').value = t.password;
-    document.getElementById('ePC').value = t.postalCode || '';
-    document.getElementById('ePH').value = t.phone || '';
-    document.getElementById('eAD').value = t.address || '';
-    document.getElementById('eEM').value = t.email || '';
-    document.getElementById('eIV').value = t.invoiceNumber || '';
-    document.getElementById('eR45').value = t.rate45;
-    document.getElementById('eR60').value = t.rate60;
-    document.getElementById('eR75').value = t.rate75;
-    document.getElementById('eRCS').value = (t.rateCounselSuccess !== undefined) ? t.rateCounselSuccess : 2800;
-    document.getElementById('eRCF').value = (t.rateCounselFail !== undefined) ? t.rateCounselFail : 1250;
-    document.getElementById('eRGR').value = (t.rateGoogleReview !== undefined) ? t.rateGoogleReview : 750;
-    document.getElementById('eRTR').value = t.rateTraining;
-    document.getElementById('eRTP').value = t.rateTransport;
-    document.getElementById('eWH').value = t.withholding ? 'true' : 'false';
-  } else {
-    document.getElementById('trainerModalTitle').textContent = 'トレーナー追加';
-    document.getElementById('editTrainerId').value = '';
-    document.getElementById('eN').value = '';
-    document.getElementById('eTN').value = '';
-    document.getElementById('ePW').value = '';
-    document.getElementById('ePC').value = '';
-    document.getElementById('ePH').value = '';
-    document.getElementById('eAD').value = '';
-    document.getElementById('eEM').value = '';
-    document.getElementById('eIV').value = '';
-    document.getElementById('eR45').value = 2100;
-    document.getElementById('eR60').value = 2800;
-    document.getElementById('eR75').value = 3300;
-    document.getElementById('eRCS').value = 2800;
-    document.getElementById('eRCF').value = 1250;
-    document.getElementById('eRGR').value = 750;
-    document.getElementById('eRTR').value = 1250;
-    document.getElementById('eRTP').value = 178;
-    document.getElementById('eWH').value = 'true';
-  }
-  modal.classList.add('open');
-}
-
-function closeTrainerModal() {
-  document.getElementById('trainerModal').classList.remove('open');
-}
-
-function saveTrainer() {
-  var errEl = document.getElementById('trainerModalError');
-  errEl.classList.add('hidden');
-
-  var name = document.getElementById('eN').value.trim();
-  var tn = document.getElementById('eTN').value.trim();
-  var pw = document.getElementById('ePW').value.trim();
-
-  if (!name) { errEl.textContent = '氏名を入力してください'; errEl.classList.remove('hidden'); return; }
-  if (!tn) { errEl.textContent = 'トレーナー番号を入力してください'; errEl.classList.remove('hidden'); return; }
-  if (!pw) { errEl.textContent = 'パスワードを入力してください'; errEl.classList.remove('hidden'); return; }
-
-  var editId = document.getElementById('editTrainerId').value;
-  var newData = {
-    id: editId || tn,
-    trainerNumber: tn,
-    name: name,
-    password: pw,
-    postalCode: document.getElementById('ePC').value.trim(),
-    address: document.getElementById('eAD').value.trim(),
-    phone: document.getElementById('ePH').value.trim(),
-    email: document.getElementById('eEM').value.trim(),
-    invoiceNumber: document.getElementById('eIV').value.trim(),
-    rate45: parseInt(document.getElementById('eR45').value) || 0,
-    rate60: parseInt(document.getElementById('eR60').value) || 0,
-    rate75: parseInt(document.getElementById('eR75').value) || 0,
-    rateCounselSuccess: parseInt(document.getElementById('eRCS').value) || 0,
-    rateCounselFail: parseInt(document.getElementById('eRCF').value) || 0,
-    rateGoogleReview: parseInt(document.getElementById('eRGR').value) || 0,
-    rateTraining: parseInt(document.getElementById('eRTR').value) || 0,
-    rateTransport: parseInt(document.getElementById('eRTP').value) || 0,
-    withholding: document.getElementById('eWH').value === 'true'
-  };
-
-  if (editId) {
-    var idx = trainers.findIndex(function(t){ return t.id === editId; });
-    if (idx >= 0) trainers[idx] = newData;
-  } else {
-    // 番号重複チェック
-    if (trainers.some(function(t){ return t.trainerNumber === tn; })) {
-      errEl.textContent = 'このトレーナー番号は既に使用されています';
-      errEl.classList.remove('hidden');
-      return;
-    }
-    trainers.push(newData);
-  }
-
-  saveTrainers();
-  renderTrainerList();
-  closeTrainerModal();
-}
-
-function deleteTrainer(id) {
-  var t = getTrainerById(id);
-  if (!t) return;
-  if (!confirm('「' + t.name + '」を削除しますか？この操作は元に戻せません。')) return;
-  trainers = trainers.filter(function(tr){ return tr.id !== id; });
-  saveTrainers();
-  renderTrainerList();
-}
-
-function adminExportJSON() {
-  var blob = new Blob([JSON.stringify(trainers, null, 2)], { type: 'application/json' });
-  var a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'freccia_trainers.json';
-  a.click();
-}
-
-function adminLoadJSON(e) {
-  var file = e.target.files[0];
-  if (!file) return;
-  var reader = new FileReader();
-  reader.onload = function(ev) {
-    try {
-      var data = JSON.parse(ev.target.result);
-      if (!Array.isArray(data)) throw new Error('配列形式のJSONではありません');
-      if (data.length === 0) throw new Error('データが空です');
-      trainers = data.map(normalizeTrainer);
-      saveTrainers();
-      renderTrainerList();
-      document.getElementById('adminSettingsMsg').innerHTML = '<div class="success-msg">読み込み完了しました（' + data.length + '件）</div>';
-    } catch(err) {
-      document.getElementById('adminSettingsMsg').innerHTML = '<div class="error-msg">読み込み失敗: ' + err.message + '</div>';
-    }
-    e.target.value = '';
-  };
-  reader.readAsText(file);
-}
-
-function adminResetDefault() {
-  if (!confirm('初期設定にリセットしますか？現在のトレーナーデータはすべて削除されます。')) return;
-  trainers = JSON.parse(JSON.stringify(DEFAULT_TRAINERS));
-  saveTrainers();
-  renderTrainerList();
-  document.getElementById('adminSettingsMsg').innerHTML = '<div class="success-msg">初期設定にリセットしました</div>';
-}
-
-// ============================================================
-// 初期化
-// ============================================================
-// The later application initialization is the sole trainer-data loader.
-</script>
 <script>
 'use strict';
 
@@ -1554,7 +661,6 @@ function adminResetDefault() {
 // FRECCIA invoice v6 - core data, validation and calculation
 // ============================================================
 var APP_SCHEMA_VERSION = 6;
-var ADMIN_PASSWORD = '3852';
 var STORAGE_TRAINERS = 'freccia_trainers';
 var STORAGE_INPUT_PREFIX = 'freccia_input_';
 var SESSION_KEYS = ['s45', 's60', 's75', 'p45', 'p60'];
@@ -1570,37 +676,7 @@ var MENU_MAP = {
   'ペアトレーニングのみ60分': 'p60'
 };
 
-var DEFAULT_TRAINERS = [
-  {
-    id:'T001', trainerNumber:'T001', name:'東 嵩大', password:'1111',
-    postalCode:'120-0021', address:'東京都足立区日ノ出町８ー８ アネックスすずらん203号室',
-    phone:'080-4372-0058', email:'b19126as@gmail.com', invoiceNumber:'T4810324944389',
-    rate45:2200, rate60:2900, rate75:3400, ratePair45:2900, ratePair60:3600,
-    rateTraining:1280, rateTransport:178, rateCounselSuccess:2800,
-    rateCounselFail:1250, rateGoogleReview:750, withholding:true
-  },
-  {
-    id:'T002', trainerNumber:'T002', name:'庄司 郁也', password:'2222',
-    postalCode:'', address:'', phone:'', email:'', invoiceNumber:'',
-    rate45:2200, rate60:2900, rate75:3400, ratePair45:2900, ratePair60:3600,
-    rateTraining:1280, rateTransport:178, rateCounselSuccess:2800,
-    rateCounselFail:1250, rateGoogleReview:750, withholding:true
-  },
-  {
-    id:'T000', trainerNumber:'T000', name:'矢作 勇気', password:'3333',
-    postalCode:'', address:'', phone:'', email:'', invoiceNumber:'',
-    rate45:2100, rate60:2800, rate75:3300, ratePair45:2800, ratePair60:3500,
-    rateTraining:1280, rateTransport:178, rateCounselSuccess:2800,
-    rateCounselFail:1250, rateGoogleReview:750, withholding:true
-  }
-  ,{
-    id:'T003', trainerNumber:'T003', name:'栗林 サスケ', password:'19990608',
-    postalCode:'', address:'', phone:'', email:'', invoiceNumber:'T2810712048912',
-    rate45:2100, rate60:2800, rate75:3300, ratePair45:2800, ratePair60:3500,
-    rateTraining:1280, rateTransport:0, rateCounselSuccess:2800,
-    rateCounselFail:1250, rateGoogleReview:750, withholding:true
-  }
-];
+var DEFAULT_TRAINERS = []; // Import approved private master on the owner device.
 
 var currentUser = null;
 var currentTrainer = null;
@@ -1748,6 +824,7 @@ function normalizeInputData(raw, trainerId, year, month) {
 function normalizeTrainer(trainer) {
   if (!trainer || typeof trainer !== 'object' || Array.isArray(trainer)) throw new Error('トレーナー設定の形式が不正です。');
   var t = Object.assign({}, trainer);
+  delete t.password;
   if (t.rateCounselSuccess == null) t.rateCounselSuccess = 2800;
   if (t.rateCounselFail == null) t.rateCounselFail = 1250;
   if (t.rateGoogleReview == null) t.rateGoogleReview = 750;
@@ -1764,7 +841,7 @@ function normalizeTrainer(trainer) {
 
 function validateTrainer(trainer) {
   var t = normalizeTrainer(trainer);
-  ['id','trainerNumber','name','password'].forEach(function(key) {
+  ['id','trainerNumber','name'].forEach(function(key) {
     if (typeof t[key] !== 'string' || !t[key].trim()) throw new Error('トレーナーの' + key + 'が未設定です。');
   });
   ['rate45','rate60','rate75','ratePair45','ratePair60','rateTraining','rateTransport','rateCounselSuccess','rateCounselFail','rateGoogleReview'].forEach(function(key) {
@@ -1788,41 +865,9 @@ function validateTrainerArray(list) {
 }
 
 function loadTrainers() {
-  try {
-    var raw = localStorage.getItem(STORAGE_TRAINERS);
-    if (raw) {
-      var parsed = JSON.parse(raw);
-      trainers = validateTrainerArray(parsed);
-      DEFAULT_TRAINERS.forEach(function(t) { if (!trainers.some(function(x) { return x.id === t.id; })) trainers.push(validateTrainer(deepClone(t))); });
-      // Apply the agreed +100 yen session rates to existing browser-saved settings.
-      var needsRateMigration = !localStorage.getItem('freccia_rate_update_20261102_admin_v2');
-      if (needsRateMigration) {
-        var rateKeys = ['rate45','rate60','rate75','ratePair45','ratePair60'];
-        trainers.forEach(function(t) {
-          if (t.id !== 'T001' && t.id !== 'T002') return;
-          var standard = DEFAULT_TRAINERS.find(function(d) { return d.id === t.id; });
-          rateKeys.forEach(function(key) {
-            if (Number(t[key]) < Number(standard[key])) t[key] = standard[key];
-          });
-        });
-        localStorage.setItem(STORAGE_TRAINERS, JSON.stringify(trainers));
-        localStorage.setItem('freccia_rate_update_20261102_admin_v2', 'done');
-      }
-      // One-time addition of Kuribayashi's invoice registration number for existing browsers.
-      if (!localStorage.getItem('freccia_t003_invoice_20261102')) {
-        var kuribayashi = trainers.find(function(t) { return t.id === 'T003'; });
-        if (kuribayashi && !kuribayashi.invoiceNumber) {
-          kuribayashi.invoiceNumber = 'T2810712048912';
-          localStorage.setItem(STORAGE_TRAINERS, JSON.stringify(trainers));
-        }
-        localStorage.setItem('freccia_t003_invoice_20261102', 'done');
-      }
-      return;
-    }
-  } catch (error) {
-    startupWarnings.push('保存済みトレーナー設定を読み込めませんでした。元データは変更していません: ' + error.message);
-  }
-  trainers = validateTrainerArray(deepClone(DEFAULT_TRAINERS));
+  trainers = [];
+  try { var raw = localStorage.getItem(STORAGE_TRAINERS); if (raw) trainers = validateTrainerArray(JSON.parse(raw)); }
+  catch (error) { startupWarnings.push('保存済み設定の読込失敗。元データは変更していません: ' + error.message); }
 }
 
 function writeTrainerSettings(candidate, backupSuffix) {
@@ -2652,17 +1697,7 @@ function updateSummaryTab(trainer, data, calculation) {
   document.getElementById('summTotal').textContent = fmt(calculation.total);
 }
 
-function refreshLoginUsers() {
-  var select = document.getElementById('loginUser');
-  var previous = select.value;
-  select.textContent = '';
-  var prompt = document.createElement('option'); prompt.value = ''; prompt.textContent = '選択してください'; select.appendChild(prompt);
-  trainers.forEach(function(trainer) {
-    var option = document.createElement('option'); option.value = trainer.id; option.textContent = trainer.name; select.appendChild(option);
-  });
-  var admin = document.createElement('option'); admin.value = 'admin'; admin.textContent = '管理者'; select.appendChild(admin);
-  if (Array.from(select.options).some(function(option) { return option.value === previous; })) select.value = previous;
-}
+function refreshLoginUsers() {}
 
 function showLoginError(message) {
   var element = document.getElementById('loginError');
@@ -2670,32 +1705,16 @@ function showLoginError(message) {
   element.classList.remove('hidden');
 }
 
-function doLogin() {
-  var userId = document.getElementById('loginUser').value;
-  var password = document.getElementById('loginPass').value;
-  document.getElementById('loginError').classList.add('hidden');
-  if (!userId) { showLoginError('ユーザーを選択してください'); return; }
-  if (!password) { showLoginError('パスワードを入力してください'); return; }
-  if (userId === 'admin') {
-    if (password !== ADMIN_PASSWORD) { showLoginError('パスワードが違います'); return; }
-    currentUser = 'admin'; currentTrainer = null; showAdminView();
-    return;
-  }
-  var trainer = getTrainerById(userId);
-  if (!trainer) { showLoginError('ユーザーが見つかりません'); return; }
-  if (password !== trainer.password) { showLoginError('パスワードが違います'); return; }
-  currentUser = trainer.id; currentTrainer = trainer; showTrainerView(trainer);
+function isLocalOwnerEnvironment() {
+  return location.protocol === 'file:' || (location.protocol === 'http:' && ['localhost','127.0.0.1','[::1]'].includes(location.hostname));
 }
-
+function doLogin() {
+  if (!isLocalOwnerEnvironment()) { showLoginError('公開URLでは使用できません。HTMLを保存し、代表者の管理下にあるローカル環境で開いてください。'); return; }
+  currentUser = 'admin'; currentTrainer = null; showAdminView();
+}
 function doLogout() {
-  csvJobToken++;
-  csvPreviewState = null;
-  currentUser = null; currentTrainer = null; currentInputState = null;
-  document.getElementById('loginPage').style.display = 'flex';
-  document.getElementById('appPage').style.display = 'none';
-  document.getElementById('loginPass').value = '';
-  document.getElementById('loginUser').value = '';
-  document.getElementById('loginError').classList.add('hidden');
+  csvJobToken++; csvPreviewState = null; currentTrainer = null; currentInputState = null;
+  if (isLocalOwnerEnvironment()) showAdminView();
 }
 
 function ensureYearOption(year) {
@@ -2707,6 +1726,7 @@ function ensureYearOption(year) {
 }
 
 function showTrainerView(trainer) {
+  if (!isLocalOwnerEnvironment() || currentUser !== 'admin') throw new Error('ローカル管理者専用です。');
   document.getElementById('loginPage').style.display = 'none';
   document.getElementById('appPage').style.display = 'block';
   document.getElementById('trainerView').classList.remove('hidden');
@@ -2942,18 +1962,13 @@ function buildInvoiceHTML(trainer, data, calculation) {
   return html;
 }
 
-async function generatePDF() {
-  if (!currentTrainer) return;
-  if (!window.jspdf || !window.jspdf.jsPDF) { alert('PDFライブラリが読み込まれていません。通信状態を確認してください。入力データは保持されています。'); return; }
-  if (!window.html2canvas) { alert('PDF描画ライブラリが読み込まれていません。通信状態を確認してください。入力データは保持されています。'); return; }
-  var button = document.getElementById('btnPDF');
-  var message = document.getElementById('pdfMsg');
-  button.disabled = true; button.textContent = 'PDF作成中…'; message.textContent = '';
+var ownerBatch = null, ownerBatchBusy = false;
+async function renderOwnerPDF(trainer, data, calculation) {
+  if (!isLocalOwnerEnvironment() || currentUser !== 'admin') throw new Error('ローカル管理者専用です。');
+  if (!window.jspdf || !window.jspdf.jsPDF || !window.html2canvas) throw new Error('PDFライブラリが読み込まれていません。');
   var container = document.getElementById('pdfContainer');
   try {
-    var data = collectFormData();
-    var calculation = calculationFromData(data, currentTrainer);
-    container.innerHTML = buildInvoiceHTML(currentTrainer, data, calculation);
+    container.innerHTML = buildInvoiceHTML(trainer, data, calculation);
     if (document.fonts && document.fonts.ready) await document.fonts.ready;
     var pages = Array.from(container.querySelectorAll('.invoice-page'));
     if (!pages.length) throw new Error('PDFページを作成できませんでした。');
@@ -2969,19 +1984,80 @@ async function generatePDF() {
       if (index > 0) doc.addPage('a4', 'portrait');
       doc.addImage(canvas.toDataURL('image/jpeg', .97), 'JPEG', 0, 0, 210, 297);
     }
-    var fileName = data.targetYear + '年' + String(data.targetMonth).padStart(2, '0') + '月分請求書_' + currentTrainer.name.replace(/\s/g, '') + '.pdf';
-    doc.save(fileName);
-    appendBox(message, 'success', 'PDFを作成しました（' + pages.length + 'ページ）。');
-  } catch (error) {
-    appendBox(message, 'error', 'PDF作成失敗: ' + error.message + ' 入力データは変更していません。');
-    console.error(error);
-  } finally {
-    container.textContent = '';
-    button.disabled = false; button.textContent = 'PDFを作成';
-  }
+
+    return {doc:doc,fileName:data.targetYear+'年'+String(data.targetMonth).padStart(2,'0')+'月分請求書_'+trainer.name.replace(/\s/g,'')+'.pdf',pages:pages.length};
+  } finally { container.textContent = ''; }
+}
+async function generatePDF() {
+  if (!currentTrainer || ownerBatchBusy) return;
+  var button = document.getElementById('btnPDF'), message = document.getElementById('pdfMsg');
+  button.disabled = true; button.textContent = 'PDF作成中…'; message.textContent = ''; ownerBatchBusy = true;
+  try { var data = collectFormData(), pdf = await renderOwnerPDF(currentTrainer,data,calculationFromData(data,currentTrainer)); pdf.doc.save(pdf.fileName); appendBox(message,'success','PDFを作成しました（'+pdf.pages+'ページ）。'); }
+  catch(error) { appendBox(message,'error','PDF作成失敗: '+error.message); }
+  finally { ownerBatchBusy = false; button.disabled = false; button.textContent = 'PDFを作成'; }
+}
+function prepareOwnerBatch(payload,master) {
+  if (!payload || !Array.isArray(payload.records) || !payload.records.length) throw new Error('明細が空または不正です。');
+  var year = String(finiteNonNegative(payload.year,'対象年',true)), month = String(finiteNonNegative(payload.month,'対象月',true));
+  if (+year<2000||+year>2100||+month<1||+month>12) throw new Error('対象年月が範囲外です。');
+  var expected=payload.expectedTrainerIds;
+  if (!Array.isArray(expected)||!expected.length||expected.some(function(id){return typeof id!=='string'||!id||id==='T000';})||new Set(expected).size!==expected.length) throw new Error('対象者一覧が未確定・重複・代表を含んでいます。');
+  var seen=new Set(),files=new Set();
+  var entries=payload.records.map(function(raw){
+    if (!raw||typeof raw!=='object') throw new Error('明細形式が不正です。');
+    var id=raw.trainerId;
+    if (!expected.includes(id)||seen.has(id)) throw new Error('対象外または重複: '+id);
+    seen.add(id);
+    var trainer=master.find(function(t){return t.id===id;});
+    if (!trainer) throw new Error('報酬マスタ未登録: '+id);
+    trainer=validateTrainer(trainer);
+    if (String(raw.targetYear)!==year||Number(raw.targetMonth)!==Number(month)) throw new Error('明細年月不一致: '+id);
+    var data=blankInputData(id,year,month);
+    SESSION_KEYS.concat(['cs','cf','gr','trainDays','commitFee','specialFee','trainingHours']).forEach(function(k){
+      if (!own(raw,k)) throw new Error('入力欠落: '+id+' '+k);
+      data[k]=finiteNonNegative(raw[k],id+' '+k,k!=='trainingHours');
+    });
+    if (!raw.csvCounts||typeof raw.csvCounts!=='object') throw new Error('CSV照合値なし: '+id);
+    data.csvCounts=zeroCounts();
+    SESSION_KEYS.forEach(function(k){data.csvCounts[k]=finiteNonNegative(raw.csvCounts[k],id+' CSV '+k,true);data.adjustments[k]=data[k]-data.csvCounts[k];});
+    data.adjustmentReason=String(raw.adjustmentReason||'').trim();
+    if (SESSION_KEYS.some(function(k){return data.adjustments[k]!==0;})&&!data.adjustmentReason) throw new Error('本数調整理由なし: '+id);
+    data.note=String(raw.note||'');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(raw.invoiceDate))||!validVisitDate(String(raw.invoiceDate).replace(/-/g,''))) throw new Error('請求書日付が不正: '+id);
+    data.invoiceDate=raw.invoiceDate;
+    var calc=calculationFromData(data,trainer);
+    if (!own(raw,'expectedTotal')||finiteNonNegative(raw.expectedTotal,id+' 独立計算額',true)!==calc.total) throw new Error('独立計算額と不一致: '+id);
+    var key=trainer.name.replace(/\s/g,'');
+    if (files.has(key)) throw new Error('同名PDFの衝突: '+id);
+    files.add(key);return {trainer:trainer,data:data,calculation:calc};
+  });
+  if (seen.size!==expected.length) throw new Error('対象者の明細が欠落しています。');
+  return {year:year,month:month,entries:entries,total:entries.reduce(function(n,e){return n+e.calculation.total;},0)};
+}
+async function loadOwnerBatch(event) {
+  if (!isLocalOwnerEnvironment()||currentUser!=='admin'||ownerBatchBusy) return;
+  ownerBatch=null;
+  var button=document.getElementById('batchPDF'),preview=document.getElementById('batchPreview');button.disabled=true;
+  try {var file=event.target.files[0];if(!file)return;ownerBatch=prepareOwnerBatch(JSON.parse(await file.text()),trainers);
+    preview.textContent=ownerBatch.year+'年'+ownerBatch.month+'月／'+ownerBatch.entries.length+'名\n'+ownerBatch.entries.map(function(e){return e.trainer.name+'  '+fmt(e.calculation.total);}).join('\n')+'\n合計 '+fmt(ownerBatch.total)+'\n※生成のみ。送付・保存は別工程。';button.disabled=false;
+  } catch(error){preview.textContent='停止: '+error.message;} finally{event.target.value='';}
+}
+async function generateOwnerBatch(){
+  if(!ownerBatch||ownerBatchBusy||!isLocalOwnerEnvironment()||currentUser!=='admin')return;
+  var batch=ownerBatch,button=document.getElementById('batchPDF'),preview=document.getElementById('batchPreview');
+  if(!confirm(batch.entries.length+'名・'+fmt(batch.total)+'のPDFを生成しますか？'))return;
+  ownerBatchBusy=true;button.disabled=true;
+  try{
+    var verified=prepareOwnerBatch({year:batch.year,month:batch.month,expectedTrainerIds:batch.entries.map(function(e){return e.trainer.id;}),records:batch.entries.map(function(e){return Object.assign({},e.data,{expectedTotal:e.calculation.total});})},trainers);
+    var pdfs=[];for(var entry of verified.entries)pdfs.push(await renderOwnerPDF(entry.trainer,entry.data,entry.calculation));
+    for(var pdf of pdfs)pdf.doc.save(pdf.fileName);
+    preview.textContent+='\n全PDFを生成・ダウンロード要求しました。実ファイルを確認してください。';ownerBatch=null;
+  }catch(error){preview.textContent+='\n停止: '+error.message;}
+  finally{ownerBatchBusy=false;button.disabled=!ownerBatch;}
 }
 
 function showAdminView() {
+  if (!isLocalOwnerEnvironment() || currentUser !== 'admin') return;
   document.getElementById('loginPage').style.display = 'none';
   document.getElementById('appPage').style.display = 'block';
   document.getElementById('trainerView').classList.add('hidden');
@@ -3012,7 +2088,8 @@ function renderTrainerList() {
     var actions = document.createElement('div'); actions.className = 'trainer-item-actions';
     var edit = document.createElement('button'); edit.className = 'btn btn-secondary btn-sm'; edit.textContent = '編集'; edit.onclick = function() { openTrainerModal(trainer.id); };
     var remove = document.createElement('button'); remove.className = 'btn btn-danger btn-sm'; remove.textContent = '削除'; remove.onclick = function() { deleteTrainer(trainer.id); };
-    actions.appendChild(edit); actions.appendChild(remove); item.appendChild(info); item.appendChild(actions); list.appendChild(item);
+    var open = document.createElement('button'); open.className = 'btn btn-primary btn-sm'; open.textContent = '請求書入力'; open.onclick = function() { showTrainerView(trainer); };
+    actions.appendChild(open); actions.appendChild(edit); actions.appendChild(remove); item.appendChild(info); item.appendChild(actions); list.appendChild(item);
   });
 }
 
@@ -3023,7 +2100,6 @@ function openTrainerModal(trainerId) {
   setElementValue('editTrainerId', trainer ? trainer.id : '');
   setElementValue('eN', trainer ? trainer.name : '');
   setElementValue('eTN', trainer ? trainer.trainerNumber : '');
-  setElementValue('ePW', trainer ? trainer.password : '');
   setElementValue('ePC', trainer ? trainer.postalCode : '');
   setElementValue('ePH', trainer ? trainer.phone : '');
   setElementValue('eAD', trainer ? trainer.address : '');
@@ -3055,10 +2131,9 @@ function saveTrainer() {
     var existing = editId ? getTrainerById(editId) : null;
     var name = document.getElementById('eN').value.trim();
     var trainerNumber = document.getElementById('eTN').value.trim();
-    var password = document.getElementById('ePW').value.trim();
-    if (!name || !trainerNumber || !password) throw new Error('氏名・トレーナー番号・パスワードは必須です。');
+    if (!name || !trainerNumber) throw new Error('氏名・トレーナー番号は必須です。');
     var candidate = Object.assign({}, existing || {}, {
-      id:editId || trainerNumber, trainerNumber:trainerNumber, name:name, password:password,
+      id:editId || trainerNumber, trainerNumber:trainerNumber, name:name,
       postalCode:document.getElementById('ePC').value.trim(), phone:document.getElementById('ePH').value.trim(),
       address:document.getElementById('eAD').value.trim(), email:document.getElementById('eEM').value.trim(),
       invoiceNumber:document.getElementById('eIV').value.trim(),
@@ -3090,7 +2165,7 @@ function deleteTrainer(id) {
 }
 
 function adminExportJSON() {
-  downloadJsonObject({ schemaVersion:APP_SCHEMA_VERSION, exportedAt:new Date().toISOString(), trainers:trainers }, 'freccia_trainers_v6.json');
+  downloadJsonObject({ schemaVersion:APP_SCHEMA_VERSION, exportedAt:new Date().toISOString(), trainers:trainers }, 'freccia_trainers_owner.json');
 }
 
 function adminLoadJSON(event) {
@@ -3112,16 +2187,6 @@ function adminLoadJSON(event) {
   };
   reader.onerror = function() { event.target.value = ''; };
   reader.readAsText(file, 'UTF-8');
-}
-
-function adminResetDefault() {
-  if (!confirm('初期設定へ戻しますか？現在の設定はブラウザ内の復元用バックアップへ残します。')) return;
-  var message = document.getElementById('adminSettingsMsg'); message.textContent = '';
-  try {
-    writeTrainerSettings(deepClone(DEFAULT_TRAINERS), 'before_v6_reset_backup');
-    refreshLoginUsers(); renderTrainerList();
-    appendBox(message, 'success', '初期設定へ戻しました。');
-  } catch (error) { appendBox(message, 'error', 'リセット失敗: ' + error.message + ' 元の設定は変更していません。'); }
 }
 
 function initializeCsvControls() {
@@ -3241,7 +2306,7 @@ function runSelfTests(displayResults) {
   });
   test('期間別単価: 庄司は10月から全セッション+100円、9月は旧単価', function() {
     var shoji = normalizeTrainer({
-      id:'T002', trainerNumber:'T002', name:'庄司 郁也', password:'x',
+      id:'T002', trainerNumber:'T002', name:'テスト 報酬', password:'x',
       rate45:2100, rate60:2800, rate75:3300, ratePair45:2800, ratePair60:3500,
       rateTraining:1280, rateTransport:178, rateCounselSuccess:2800,
       rateCounselFail:1250, rateGoogleReview:750, withholding:true
@@ -3266,11 +2331,10 @@ function runSelfTests(displayResults) {
   return { passed:results.every(function(result) { return result.passed; }), results:results };
 }
 
-document.getElementById('loginPass').addEventListener('keydown', function(event) { if (event.key === 'Enter') doLogin(); });
-loadTrainers();
-refreshLoginUsers();
-initializeCsvControls();
-if (startupWarnings.length) showLoginError(startupWarnings.join(' '));
+if (isLocalOwnerEnvironment()) {
+  loadTrainers(); initializeCsvControls();
+  if (startupWarnings.length) showLoginError(startupWarnings.join(' ')); else doLogin();
+} else showLoginError('公開URLでは使用できません。代表者の管理下のローカル環境で開いてください。');
 
 window.FRECCIA_TEST_API = {
   version:APP_SCHEMA_VERSION,
@@ -3286,7 +2350,7 @@ window.FRECCIA_TEST_API = {
   buildInvoiceHTML:buildInvoiceHTML,
   runSelfTests:runSelfTests,
   zeroCounts:zeroCounts,
-  defaults:deepClone(DEFAULT_TRAINERS)
+  prepareOwnerBatch:prepareOwnerBatch
 };
 </script>
 </body>

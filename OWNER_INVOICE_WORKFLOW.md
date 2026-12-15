@@ -41,6 +41,12 @@ Work obtains reservation CSV from SALONBOARD via authorized access, and the atte
 
 Use the exact approved IDs; exclude the representative. `trainDays` represents the existing invoice's one-way transport count, not automatically the number of attendance days. All five session counts must match the source CSV or have a verified adjustment reason. Do not use the attendance sheet's stale calculated amounts. `expectedTotal` must be independently calculated using the approved effective rates and existing calculation convention. Batch validation is not a substitute for upstream data verification or tax advice.
 
+### Review bonus inputs (`gr`)
+
+Use the target month's attendance sheet `口コミ獲得` column for new batches. Sum recorded counts once per trainer; do not add a second count from a review list or from the previous month's invoice. Blank rows with no bonus entry are not evidence that the month's total is zero: use `gr: 0` only after the month is closed and zero is confirmed. If entries are missing or the total is unconfirmed, leave that trainer's amount provisional and stop before final PDF delivery or sending.
+
+For historical reconstructions only, use an owner-confirmed correction where the original attendance entry was omitted. Record its source, target month, trainer, and count in the private reconciliation record. Never carry it forward or count it twice if the original sheet has since been corrected. Keep private reconciliation data out of GitHub.
+
 Import this file on the admin screen. Verify preview totals, then generate the PDFs. The application requests individual file downloads; confirm that every real file exists and is correct before sending or saving. It does not send emails, upload to Drive, make payments, or persist a batch send ledger. Work must handle those separate authorized operations, checking duplicate sends and destination folders, and stopping on any unverified condition.
 
 ## Deployment boundary

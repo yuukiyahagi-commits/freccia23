@@ -2090,7 +2090,7 @@ async function generateOwnerBatch(){
   if(!confirm(batch.entries.length+'名・'+fmt(batch.total)+'のPDFを生成しますか？'))return;
   ownerBatchBusy=true;button.disabled=true;
   try{
-    var verified=prepareOwnerBatch({year:batch.year,month:batch.month,expectedTrainerIds:batch.entries.map(function(e){return e.trainer.id;}),records:batch.entries.map(function(e){return Object.assign({},e.data,{expectedTotal:e.calculation.total});})},trainers);
+    var verified=prepareOwnerBatch({year:Number(batch.year),month:Number(batch.month),expectedTrainerIds:batch.entries.map(function(e){return e.trainer.id;}),records:batch.entries.map(function(e){return Object.assign({},e.data,{expectedTotal:e.calculation.total});})},trainers);
     var pdfs=[];for(var entry of verified.entries)pdfs.push(await renderOwnerPDF(entry.trainer,entry.data,entry.calculation));
     for(var pdf of pdfs)pdf.doc.save(pdf.fileName);
     preview.textContent+='\n全PDFを生成・ダウンロード要求しました。実ファイルを確認してください。';ownerBatch=null;
